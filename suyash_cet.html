@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suyash - MHT CET Mock Test Simulator</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-[#f5f5f5] text-slate-800 font-sans min-h-screen flex flex-col select-none">
+
+    <!-- Top Status Bar -->
+    <header class="bg-[#2a3644] text-white text-xs px-4 py-2 flex justify-between items-center border-b border-slate-700">
+        <span class="font-bold tracking-wide">PCM Mock Test — Suyash Engine</span>
+        <div class="flex items-center gap-4">
+            <span class="bg-amber-500 text-slate-900 font-bold px-3 py-1 rounded">
+                ⏳ Time Left : <span id="timer-display">90:00</span>
+            </span>
+        </div>
+    </header>
+
+    <!-- Main Exam Container -->
+    <div id="exam-view" class="flex flex-1 flex-col lg:flex-row overflow-hidden">
+        
+        <!-- Left Side: Tabs, Question Panel & Action Buttons -->
+        <div class="flex-1 flex flex-col bg-white border-r border-slate-300">
+            
+            <!-- Subject Selection Navigation Tabs -->
+            <div class="bg-[#eef2f5] px-4 pt-2 flex gap-1 border-b border-slate-300 text-xs font-semibold">
+                <button id="tab-pc" onclick="switchSubject('PC')" class="px-4 py-2 rounded-t-md border-t border-x transition-all">
+                    Physics & Chemistry ℹ
+                </button>
+                <button id="tab-math" onclick="switchSubject('Math')" class="px-4 py-2 rounded-t-md border-t border-x transition-all">
+                    Mathematics ℹ
+                </button>
+            </div>
+
+            <!-- Question Segment Details -->
+            <div class="bg-white px-6 py-2 border-b border-slate-200 text-[11px] text-slate-500 flex justify-between">
+                <span>Question Type : <strong>Multiple Choice Question</strong></span>
+                <span>Marks for correct answer: <span class="text-green-600 font-bold">1</span> | Negative Marks: <span class="text-red-600 font-bold">0</span></span>
+            </div>
+
+            <!-- Active Test Canvas Area -->
+            <div class="flex-1 p-6 overflow-y-auto">
+                <h3 id="question-header" class="text-sm font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">
+                    Question No. 1
+                </h3>
+                <p id="question-text" class="text-sm font-medium leading-relaxed mb-6 text-slate-800">
+                    Question loading...
+                </p>
+
+                <!-- Radio Button MCQ List -->
+                <div id="options-block" class="space-y-4 text-sm max-w-xl">
+                    <!-- Options injected here -->
+                </div>
+            </div>
+
+            <!-- Footer Operations Toolbar -->
+            <div class="bg-[#eef2f5] p-3 border-t border-slate-300 flex justify-between items-center gap-2">
+                <button onclick="clearResponse()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold px-4 py-2.5 rounded shadow-xs transition-all">
+                    Clear Response
+                </button>
+                <div class="flex gap-2">
+                    <button onclick="saveAndNext()" class="bg-[#1f7bb5] hover:bg-[#186392] text-white text-xs font-bold px-5 py-2.5 rounded shadow-sm transition-all">
+                        Save & Next
+                    </button>
+                    <button onclick="terminateExam()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-5 py-2.5 rounded shadow-sm transition-all">
+                        Submit
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: Status Palette Indicator Matrix -->
+        <div class="w-full lg:w-72 bg-[#eef2f5] p-4 flex flex-col gap-4 overflow-y-auto">
+            
+            <!-- Student Profile Mock Section -->
+            <div class="bg-white border border-slate-300 rounded p-3 flex items-center gap-3 shadow-xs">
+                <div class="w-12 h-12 bg-slate-200 rounded-full border border-slate-300 flex items-center justify-center text-xl">👤</div>
+                <div>
+                    <h5 class="text-xs font-bold text-slate-800">Candidate Session</h5>
+                    <p id="current-section-label" class="text-[10px] text-slate-400">Section: Physics & Chemistry</p>
+                </div>
+            </div>
+
+            <!-- Legend Status Metadata Table -->
+            <div class="bg-white border border-slate-300 rounded p-3 text-[11px] grid grid-cols-2 gap-2 shadow-xs">
+                <div class="flex items-center gap-1.5"><span class="w-4 h-4 bg-green-600 text-white text-[9px] rounded-sm flex items-center justify-center">✓</span> Answered</div>
+                <div class="flex items-center gap-1.5"><span class="w-4 h-4 bg-red-500 text-white text-[9px] rounded-sm flex items-center justify-center">!</span> Not Answered</div>
+            </div>
+
+            <!-- Grid Palette Container Frame -->
+            <div class="bg-white border border-slate-300 rounded p-4 flex-1 shadow-xs">
+                <p class="text-xs font-bold text-[#1f7bb5] mb-3 uppercase tracking-wider">Choose a Question</p>
+                <div id="palette-grid" class="grid grid-cols-4 gap-2 text-xs font-bold">
+                    <!-- Palette numbers rendered dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Final Dashboard Analytical Results Screen -->
+    <div id="results-view" class="hidden p-6 max-w-xl mx-auto my-auto w-full">
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden">
+            <div class="bg-[#2a3644] text-white p-6 font-bold tracking-wide text-center">
+                <h2 class="text-xl">MHT-CET Test Execution Complete</h2>
+                <p class="text-xs text-slate-400 mt-1">Performance Overview Ledger</p>
+            </div>
+            
+            <div class="p-6 space-y-6">
+                <!-- Summary Counters -->
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div class="bg-green-50 border border-green-200 rounded-2xl p-4">
+                        <span id="res-correct" class="block text-2xl font-black text-green-600">0</span>
+                        <span class="text-[10px] uppercase font-bold text-green-500">Correct</span>
+                    </div>
+                    <div class="bg-red-50 border border-red-200 rounded-2xl p-4">
+                        <span id="res-wrong" class="block text-2xl font-black text-red-600">0</span>
+                        <span class="text-[10px] uppercase font-bold text-red-500">Wrong</span>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                        <span id="res-unattempted" class="block text-2xl font-black text-slate-500">0</span>
+                        <span class="text-[10px] uppercase font-bold text-slate-400">Skipped</span>
+                    </div>
+                </div>
+
+                <!-- Detailed Breakdown Sections -->
+                <div class="space-y-4 text-left border-t border-slate-100 pt-4">
+                    <h3 class="text-sm font-bold text-slate-700 tracking-wide uppercase">Incorrect Question Matrix:</h3>
+                    
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200/60 text-xs space-y-3">
+                        <div>
+                            <span class="font-bold text-indigo-600 block mb-1">⚛️ Physics & Chemistry:</span>
+                            <p id="pc-wrong-list" class="text-slate-600">None</p>
+                        </div>
+                        <hr class="border-slate-200">
+                        <div>
+                            <span class="font-bold text-purple-600 block mb-1">📐 Mathematics:</span>
+                            <p id="math-wrong-list" class="text-slate-600">None</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="window.location.reload()" class="w-full bg-[#1f7bb5] hover:bg-[#186392] text-white font-bold text-sm py-3.5 rounded-xl shadow-md transition-all">
+                    Restart Simulation Module
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Platform Core Logic Engine -->
+    <script>
+        // Divided Question Banks
+        const questionPool = {
+            PC: [
+                {
+                    text: "Two small drops of mercury each of radius 'R' coalesce to form a large single drop. The ratio of the total surface energies before and after the change is:",
+                    options: ["2^{1/3} : 1", "2^{2/3} : 1", "2 : 1", "√2 : 1"],
+                    correct: 0
+                },
+                {
+                    text: "An ideal gas expands from volume V1 to V2 isothermally. The work done by the system is proportional to:",
+                    options: ["ln(V2 / V1)", "V2 - V1", "(V2/V1)^2", "e^(V2/V1)"],
+                    correct: 0
+                },
+                {
+                    text: "Which of the following functions behaves as an oxidizing as well as reducing agent?",
+                    options: ["HNO2", "HNO3", "H2SO4", "HClO4"],
+                    correct: 0
+                }
+            ],
+            Math: [
+                {
+                    text: "If matrix A is of order 3×3 and det(A) = 4, then find the value of det(3A):",
+                    options: ["12", "36", "108", "4"],
+                    correct: 2
+                },
+                {
+                    text: "The integration of ∫ e^x (tan x + sec^2 x) dx evaluates precisely to:",
+                    options: ["e^x sec x + c", "e^x tan x + c", "e^x log(sec x) + c", "tan x + sec x + c"],
+                    correct: 1
+                }
+            ]
+        };
+
+        // State Tracking variables
+        let currentSubject = "PC"; 
+        let currentIdx = 0; // Indexes inside the current active subject list
+        
+        // Track answers independently per subject
+        let selections = { PC: new Array(questionPool.PC.length).fill(null), Math: new Array(questionPool.Math.length).fill(null) };
+        let visited = { PC: new Array(questionPool.PC.length).fill(false), Math: new Array(questionPool.Math.length).fill(false) };
+
+        let timeInSeconds = 90 * 60; 
+
+        // Timer Execution
+        const interval = setInterval(() => {
+            timeInSeconds--;
+            let mins = Math.floor(timeInSeconds / 60);
+            let secs = timeInSeconds % 60;
+            document.getElementById('timer-display').innerText = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            if(timeInSeconds <= 0) {
+                clearInterval(interval);
+                terminateExam();
+            }
+        }, 1000);
+
+        function initApp() {
+            switchSubject("PC");
+        }
+
+        function switchSubject(subjectKey) {
+            currentSubject = subjectKey;
+            currentIdx = 0; // go back to question 1 of the newly clicked section
+            
+            // Adjust visual tabs
+            if(subjectKey === "PC") {
+                document.getElementById('tab-pc').className = "bg-[#1f7bb5] text-white px-4 py-2 rounded-t-md border-t border-x border-slate-300";
+                document.getElementById('tab-math').className = "bg-slate-200 text-slate-600 px-4 py-2 rounded-t-md hover:bg-slate-300 transition-all";
+                document.getElementById('current-section-label').innerText = "Section: Physics & Chemistry";
+            } else {
+                document.getElementById('tab-math').className = "bg-[#1f7bb5] text-white px-4 py-2 rounded-t-md border-t border-x border-slate-300";
+                document.getElementById('tab-pc').className = "bg-slate-200 text-slate-600 px-4 py-2 rounded-t-md hover:bg-slate-300 transition-all";
+                document.getElementById('current-section-label').innerText = "Section: Mathematics";
+            }
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            visited[currentSubject][currentIdx] = true;
+            const activeQuestions = questionPool[currentSubject];
+            
+            document.getElementById('question-header').innerText = `Question No. ${currentIdx + 1}`;
+            document.getElementById('question-text').innerText = activeQuestions[currentIdx].text;
+            
+            const container = document.getElementById('options-block');
+            container.innerHTML = '';
+            
+            activeQuestions[currentIdx].options.forEach((opt, idx) => {
+                const checked = selections[currentSubject][currentIdx] === idx ? 'checked' : '';
+                container.innerHTML += `
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+                        <input type="radio" name="cet_mcq" class="accent-[#1f7bb5] w-4 h-4" onclick="selectOption(${idx})" ${checked}>
+                        <span>${opt}</span>
+                    </label>
+                `;
+            });
+            renderPalette();
+        }
+
+        function selectOption(idx) {
+            selections[currentSubject][currentIdx] = idx;
+        }
+
+        function clearResponse() {
+            selections[currentSubject][currentIdx] = null;
+            loadQuestion();
+        }
+
+        function saveAndNext() {
+            const activeQuestions = questionPool[currentSubject];
+            if(currentIdx < activeQuestions.length - 1) {
+                currentIdx++;
+                loadQuestion();
+            } else if(currentSubject === "PC") {
+                // Auto route to mathematics if they finish physics vector list items
+                alert("Navigating to Mathematics section.");
+                switchSubject("Math");
+            } else {
+                alert("You have reached the end of the exam sheet. Review your items or click Submit.");
+            }
+        }
+
+        function jumpToQuestion(idx) {
+            currentIdx = idx;
+            loadQuestion();
+        }
+
+        function renderPalette() {
+            const grid = document.getElementById('palette-grid');
+            grid.innerHTML = '';
+            const activeQuestions = questionPool[currentSubject];
+            
+            activeQuestions.forEach((_, idx) => {
+                let statusClass = "bg-slate-200 text-slate-700 border border-slate-300"; 
+                if (selections[currentSubject][idx] !== null) {
+                    statusClass = "bg-green-600 text-white"; 
+                } else if (visited[currentSubject][idx]) {
+                    statusClass = "bg-red-500 text-white"; 
+                }
+                
+                const activeRing = currentIdx === idx ? 'outline-2 outline-offset-1 outline-[#1f7bb5]' : '';
+                
+                grid.innerHTML += `
+                    <button onclick="jumpToQuestion(${idx})" class="w-10 h-10 rounded transition-all flex items-center justify-center ${statusClass} ${activeRing}">
+                        ${idx + 1}
+                    </button>
+                `;
+            });
+        }
+
+        function terminateExam() {
+            clearInterval(interval);
+            let correct = 0, wrong = 0, unattempted = 0;
+            let pcWrongArr = [], mathWrongArr = [];
+
+            // Compute Physics and Chemistry
+            questionPool.PC.forEach((q, idx) => {
+                const choice = selections.PC[idx];
+                if (choice === null) unattempted++;
+                else if (choice === q.correct) correct++;
+                else { wrong++; pcWrongArr.push(idx + 1); }
+            });
+
+            // Compute Mathematics
+            questionPool.Math.forEach((q, idx) => {
+                const choice = selections.Math[idx];
+                if (choice === null) unattempted++;
+                else if (choice === q.correct) correct++;
+                else { wrong++; mathWrongArr.push(idx + 1); }
+            });
+
+            // Update Counters
+            document.getElementById('res-correct').innerText = correct;
+            document.getElementById('res-wrong').innerText = wrong;
+            document.getElementById('res-unattempted').innerText = unattempted;
+
+            // Render text arrays onto tracking list templates
+            document.getElementById('pc-wrong-list').innerText = pcWrongArr.length > 0 ? `Q. Nos: ${pcWrongArr.join(', ')}` : "None";
+            document.getElementById('math-wrong-list').innerText = mathWrongArr.length > 0 ? `Q. Nos: ${mathWrongArr.join(', ')}` : "None";
+
+            document.getElementById('exam-view').classList.add('hidden');
+            document.getElementById('results-view').classList.remove('hidden');
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
