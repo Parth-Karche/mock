@@ -122,6 +122,58 @@ async function verifyAdmin() {
 
     return true;
 }
+    async function loadQuestions() {
+    const allowed = await verifyAdmin();
+    if (!allowed) return;
+
+    const { data: questions, error } = await supabaseClient
+        .from("questions")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        document.getElementById("message").innerText =
+            "Error loading questions: " + error.message;
+        return;
+    }
+
+    const questionList = document.getElementById("questionList");
+    questionList.innerHTML = "";
+
+    if (!questions || questions.length === 0) {
+        document.getElementById("message").innerText =
+            "No questions found.";
+        return;
+    }
+
+    document.getElementById("message").innerText =
+        `${questions.length} questions loaded.`;
+
+    questions.forEach((q, index) => {
+        const card = document.createElement("div");
+        card.className = "border rounded-xl p-4 mb-4";
+
+        const heading = document.createElement("h3");
+        heading.className = "font-semibold";
+        heading.textContent = `${index + 1}. ${q.question_text}`;
+
+        const details = document.createElement("p");
+        details.className = "text-sm text-gray-500 mt-2";
+        details.textContent =
+            `${q.subject} | ${q.chapter || "No chapter"} | Status: ${q.verification_status}`;
+
+        card.appendChild(heading);
+        card.appendChild(details);
+        questionList.appendChild(card);
+    });
+}
+
+document.getElementById("refreshButton").addEventListener(
+    "click",
+    loadQuestions
+);
+
+loadQuestions();
 </script>
 </body>
 </html>
