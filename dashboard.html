@@ -1,0 +1,119 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Suyash</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+    <header class="bg-slate-800 text-white p-5 flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold">Suyash Admin Dashboard</h1>
+            <p class="text-xs text-slate-300">MHT-CET Test Management</p>
+        </div>
+
+        <button id="logout"
+            class="bg-red-500 hover:bg-red-600 px-4 py-2 rounded text-sm font-semibold">
+            Sign Out
+        </button>
+    </header>
+
+    <main class="max-w-5xl mx-auto p-6">
+
+        <h2 class="text-2xl font-bold text-slate-800 mb-2">
+            Welcome, Admin!
+        </h2>
+
+        <p id="admin-email" class="text-sm text-slate-500 mb-8"></p>
+
+        <div class="grid md:grid-cols-2 gap-5">
+
+            <div class="bg-white p-6 rounded-xl shadow-sm border">
+                <h3 class="font-bold text-lg">Import Questions</h3>
+                <p class="text-sm text-slate-500 mt-2">
+                    Import AI-generated question files.
+                </p>
+                <p class="text-xs text-blue-600 mt-4">Coming next</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm border">
+                <h3 class="font-bold text-lg">Manage Questions</h3>
+                <p class="text-sm text-slate-500 mt-2">
+                    Review, edit and verify questions.
+                </p>
+                <p class="text-xs text-blue-600 mt-4">Coming next</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm border">
+                <h3 class="font-bold text-lg">Create Test</h3>
+                <p class="text-sm text-slate-500 mt-2">
+                    Select questions and create a test.
+                </p>
+                <p class="text-xs text-blue-600 mt-4">Coming next</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-xl shadow-sm border">
+                <h3 class="font-bold text-lg">Student Results</h3>
+                <p class="text-sm text-slate-500 mt-2">
+                    View student scores and attempts.
+                </p>
+                <p class="text-xs text-blue-600 mt-4">Coming next</p>
+            </div>
+
+        </div>
+
+        <p id="status" class="text-sm text-slate-500 mt-8">
+            Checking admin access...
+        </p>
+
+    </main>
+
+    <script>
+        const SUPABASE_URL = "https://zjigjjfzutcnsuhqugoh.supabase.co";
+        const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_BnpQVUeZeUi2BTKAMtEhmA_mILlM3g5";
+
+        const supabaseClient = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_PUBLISHABLE_KEY
+        );
+
+        async function checkAdmin() {
+            const { data: sessionData, error: sessionError } =
+                await supabaseClient.auth.getSession();
+
+            if (sessionError || !sessionData.session) {
+                window.location.replace("admin.html");
+                return;
+            }
+
+            const { data: isAdmin, error } =
+                await supabaseClient.rpc("is_admin");
+
+            if (error || !isAdmin) {
+                await supabaseClient.auth.signOut();
+                window.location.replace("admin.html");
+                return;
+            }
+
+            document.getElementById("admin-email").innerText =
+                sessionData.session.user.email;
+
+            document.getElementById("status").innerText =
+                "Admin access verified.";
+        }
+
+        document.getElementById("logout").addEventListener("click", async () => {
+            await supabaseClient.auth.signOut();
+            window.location.replace("admin.html");
+        });
+
+        checkAdmin();
+    </script>
+
+</body>
+</html>
