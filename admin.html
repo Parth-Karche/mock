@@ -1,0 +1,128 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - Suyash CET Simulator</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body class="bg-slate-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
+
+        <h1 class="text-2xl font-bold text-slate-800 text-center">
+            Suyash Admin
+        </h1>
+
+        <p class="text-sm text-slate-500 text-center mt-2 mb-8">
+            MHT-CET Test Management
+        </p>
+
+        <form id="login-form" class="space-y-5">
+
+            <div>
+                <label class="block text-sm font-semibold mb-2">
+                    Admin Email
+                </label>
+                <input
+                    id="email"
+                    type="email"
+                    required
+                    class="w-full border rounded-lg p-3 outline-blue-500"
+                    placeholder="Enter admin email"
+                >
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold mb-2">
+                    Password
+                </label>
+                <input
+                    id="password"
+                    type="password"
+                    required
+                    class="w-full border rounded-lg p-3 outline-blue-500"
+                    placeholder="Enter password"
+                >
+            </div>
+
+            <button
+                id="login-button"
+                type="submit"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg"
+            >
+                Sign In
+            </button>
+
+            <p id="message" class="text-sm text-center"></p>
+
+        </form>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://zjigjjfzutcnsuhqugoh.supabase.co";
+        const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_BnpQVUeZeUi2BTKAMtEhmA_mILlM3g5";
+
+        const supabaseClient = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_PUBLISHABLE_KEY
+        );
+
+        const loginForm = document.getElementById("login-form");
+        const message = document.getElementById("message");
+        const loginButton = document.getElementById("login-button");
+
+        loginForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            loginButton.disabled = true;
+            loginButton.innerText = "Checking...";
+            message.innerText = "";
+
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value;
+
+            try {
+                const { data, error } =
+                    await supabaseClient.auth.signInWithPassword({
+                        email,
+                        password
+                    });
+
+                if (error) throw error;
+
+                const { data: isAdmin, error: roleError } =
+                    await supabaseClient.rpc("is_admin");
+
+                if (roleError) throw roleError;
+
+                if (!isAdmin) {
+                    await supabaseClient.auth.signOut();
+                    throw new Error("This account does not have admin access.");
+                }
+
+                message.className =
+                    "text-sm text-center text-green-600 font-semibold";
+
+                message.innerText = "Login successful!";
+
+                // Temporary destination until dashboard is built.
+                window.location.href = "dashboard.html";
+
+            } catch (error) {
+                message.className =
+                    "text-sm text-center text-red-600";
+
+                message.innerText = error.message;
+
+                loginButton.disabled = false;
+                loginButton.innerText = "Sign In";
+            }
+        });
+    </script>
+
+</body>
+</html>
