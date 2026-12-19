@@ -93,5 +93,36 @@
 
     </div>
 
+<script>
+const SUPABASE_URL = "https://eiuqnvwluxekpthqxjuw.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FTMJGmE-qqLEWNAZji8pNA_7ZgJcw63";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+);
+
+async function verifyAdmin() {
+    const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        window.location.replace("admin.html");
+        return false;
+    }
+
+    const { data: isAdmin, error } =
+        await supabaseClient.rpc("is_admin");
+
+    if (error || !isAdmin) {
+        await supabaseClient.auth.signOut();
+        window.location.replace("admin.html");
+        return false;
+    }
+
+    return true;
+}
+</script>
 </body>
 </html>
+
