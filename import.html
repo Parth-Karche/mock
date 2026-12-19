@@ -192,7 +192,70 @@ async function verifyAdmin() {
         return;
     }
 }
+    
+const importButton = document.getElementById("importButton");
+const importStatus = document.getElementById("importStatus");
 
+importButton.addEventListener("click", async () => {
+    if (!importedQuestions || importedQuestions.length === 0) {
+        importStatus.innerText = "Please preview questions first.";
+        importStatus.className = "mt-3 text-sm text-red-600";
+        return;
+    }
+
+    importButton.disabled = true;
+    importButton.innerText = "Importing...";
+
+    try {
+        // Verify the current admin session
+        const { data: sessionData, error: sessionError } =
+            await supabaseClient.auth.getSession();
+
+        if (sessionError || !sessionData.session) {
+            throw new Error("Please sign in again.");
+        }
+
+        const { data: isAdmin, error: adminError } =
+            await supabaseClient.rpc("is_admin");
+
+        if (adminError || !isAdmin) {
+            throw new Error("Admin verification failed.");
+        }
+
+        const userId = sessionData.session.user.id;
+
+        const questionsToInsert = importedQuestions.map(q => ({
+            subject: q.subject,
+            chapter: q.chapter || null,
+            question_text: q.question_text,
+            options: q.options,
+            correct_option: q.correct_option,
+            explanation: q.explanation || null,
+            verification_status: "pending",
+            created_by: userId
+        }));
+
+        const { error } = await supabaseClient
+            .from("questions")
+            .insert(questionsToInsert);
+
+        if (error) throw error;
+
+        importStatus.innerText =
+            `${questionsToInsert.length} questions imported successfully!`;
+
+        importStatus.className = "mt-3 text-sm text-green-600";
+
+        importButton.innerText = "Imported Successfully";
+
+    } catch (error) {
+        importStatus.innerText = error.message;
+        importStatus.className = "mt-3 text-sm text-red-600";
+
+        importButton.disabled = false;
+        importButton.innerText = "Import to Database";
+    }
+});
 verifyAdmin();
 </script>
 
