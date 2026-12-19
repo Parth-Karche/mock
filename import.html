@@ -68,5 +68,94 @@
 
     </div>
 
+<script>
+const fileInput = document.getElementById("questionFile");
+const previewButton = document.getElementById("previewButton");
+const message = document.getElementById("message");
+const previewSection = document.getElementById("previewSection");
+const questionList = document.getElementById("questionList");
+
+let importedQuestions = [];
+
+previewButton.addEventListener("click", async () => {
+
+    const file = fileInput.files[0];
+
+    if (!file) {
+        message.innerText = "Please select a JSON file first.";
+        message.className = "mt-4 text-sm text-red-600";
+        return;
+    }
+
+    try {
+        const text = await file.text();
+        const questions = JSON.parse(text);
+
+        if (!Array.isArray(questions) || questions.length === 0) {
+            throw new Error("JSON must contain a non-empty array of questions.");
+        }
+
+        questions.forEach((q, index) => {
+            if (
+                !q.subject ||
+                !q.question_text ||
+                !Array.isArray(q.options) ||
+                q.options.length !== 4 ||
+                !Number.isInteger(q.correct_option) ||
+                q.correct_option < 0 ||
+                q.correct_option > 3
+            ) {
+                throw new Error(
+                    `Question ${index + 1} has invalid or missing data.`
+                );
+            }
+        });
+
+        importedQuestions = questions;
+
+        questionList.innerHTML = "";
+
+        questions.forEach((q, index) => {
+            const card = document.createElement("div");
+            card.className = "border rounded-lg p-4 mb-4";
+
+            const heading = document.createElement("h3");
+            heading.className = "font-bold mb-2";
+            heading.textContent = `${index + 1}. ${q.question_text}`;
+            card.appendChild(heading);
+
+            q.options.forEach((option, optionIndex) => {
+                const line = document.createElement("p");
+                line.className = "text-sm text-slate-600 mb-1";
+                line.textContent =
+                    `${String.fromCharCode(65 + optionIndex)}. ${option}`;
+                card.appendChild(line);
+            });
+
+            const answer = document.createElement("p");
+            answer.className = "text-sm text-green-700 font-semibold mt-3";
+            answer.textContent =
+                `Correct answer: ${String.fromCharCode(65 + q.correct_option)}`;
+            card.appendChild(answer);
+
+            questionList.appendChild(card);
+        });
+
+        previewSection.classList.remove("hidden");
+
+        message.innerText = `${questions.length} questions loaded successfully!`;
+        message.className = "mt-4 text-sm text-green-600";
+
+    } catch (error) {
+        importedQuestions = [];
+        previewSection.classList.add("hidden");
+        message.innerText = error.message;
+        message.className = "mt-4 text-sm text-red-600";
+    }
+});
+</script>
+</body>
+</html>
+
 </body>
 </html>
