@@ -12,88 +12,105 @@
 
 <body class="bg-slate-100 min-h-screen p-6">
 
-    <div class="max-w-6xl mx-auto">
+<div class="max-w-6xl mx-auto">
 
-        <div class="flex justify-between items-center mb-8">
-            <div>
-                <h1 class="text-3xl font-bold text-slate-800">
-                    Manage Questions
-                </h1>
-                <p class="text-slate-500 mt-1">
-                    Review, edit and verify imported questions.
-                </p>
-            </div>
-
-            <a href="dashboard.html"
-               class="bg-white px-4 py-2 rounded-lg shadow text-blue-600">
-                Back to Dashboard
-            </a>
-        </div>
-
-        <!-- Filters -->
-
-        <div class="bg-white rounded-xl shadow p-5 mb-6">
-
-            <div class="grid md:grid-cols-2 gap-4">
-
-                <div>
-                    <label class="block text-sm font-semibold mb-2">
-                        Subject
-                    </label>
-
-                    <select id="subjectFilter"
-                        class="w-full border rounded-lg p-3">
-                        <option value="all">All Subjects</option>
-                        <option value="Physics">Physics</option>
-                        <option value="Chemistry">Chemistry</option>
-                        <option value="Mathematics">Mathematics</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-semibold mb-2">
-                        Verification Status
-                    </label>
-
-                    <select id="statusFilter"
-                        class="w-full border rounded-lg p-3">
-                        <option value="all">All Questions</option>
-                        <option value="pending">Pending</option>
-                        <option value="verified">Verified</option>
-                        <option value="rejected">Rejected</option>
-                    </select>
-                </div>
-
-            </div>
-
-        </div>
-
-        <!-- Question List -->
-
-        <div class="bg-white rounded-xl shadow p-6">
-
-            <div class="flex justify-between items-center mb-5">
-                <h2 class="text-xl font-bold">
-                    Question Bank
-                </h2>
-
-                <button id="refreshButton"
-                    class="bg-blue-600 text-white px-4 py-2 rounded-lg">
-                    Refresh
-                </button>
-            </div>
-
-            <p id="message" class="text-sm text-slate-500 mb-4">
-                Loading questions...
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-800">
+                Manage Questions
+            </h1>
+            <p class="text-slate-500 mt-1">
+                Review, edit and verify imported questions.
             </p>
-
-            <div id="questionList"></div>
-
         </div>
 
+        <a href="dashboard.html"
+           class="bg-white px-4 py-2 rounded-lg shadow text-blue-600">
+            Back to Dashboard
+        </a>
     </div>
 
+    <!-- Filters -->
+    <div class="bg-white rounded-xl shadow p-5 mb-6">
+
+        <div class="grid md:grid-cols-2 gap-4">
+
+            <div>
+                <label class="block text-sm font-semibold mb-2">
+                    Subject
+                </label>
+
+                <select id="subjectFilter"
+                    class="w-full border rounded-lg p-3">
+                    <option value="all">All Subjects</option>
+                    <option value="Physics">Physics</option>
+                    <option value="Chemistry">Chemistry</option>
+                    <option value="Mathematics">Mathematics</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold mb-2">
+                    Verification Status
+                </label>
+
+                <select id="statusFilter"
+                    class="w-full border rounded-lg p-3">
+                    <option value="all">All Questions</option>
+                    <option value="pending">Pending</option>
+                    <option value="verified">Verified</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Question List -->
+    <div class="bg-white rounded-xl shadow p-6">
+
+        <div class="flex justify-between items-center mb-5">
+            <h2 class="text-xl font-bold">Question Bank</h2>
+
+            <button id="refreshButton"
+                class="bg-blue-600 text-white px-4 py-2 rounded-lg">
+                Refresh
+            </button>
+        </div>
+
+        <p id="message" class="text-sm text-slate-500 mb-4">
+            Loading questions...
+        </p>
+
+        <div class="mb-4">
+            <label class="flex items-center gap-2">
+                <input type="checkbox" id="selectAll">
+                <span class="font-semibold">Select All Questions</span>
+            </label>
+        </div>
+
+        <div class="flex gap-3 mb-4 flex-wrap">
+
+            <button id="approveButton"
+                class="bg-green-600 text-white px-4 py-2 rounded-lg">
+                Approve Selected
+            </button>
+
+            <button id="rejectButton"
+                class="bg-red-600 text-white px-4 py-2 rounded-lg">
+                Reject Selected
+            </button>
+
+        </div>
+
+        <div id="questionList"></div>
+
+    </div>
+</div>
+
 <script>
+
+// SUPABASE CONNECTION
 const SUPABASE_URL = "https://eiuqnvwluxekpthqxjuw.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FTMJGmE-qqLEWNAZji8pNA_7ZgJcw63";
 
@@ -102,7 +119,13 @@ const supabaseClient = window.supabase.createClient(
     SUPABASE_PUBLISHABLE_KEY
 );
 
+// GLOBAL VARIABLES
+const selectedQuestionIds = new Set();
+let allQuestions = [];
+
+// ADMIN VERIFICATION
 async function verifyAdmin() {
+
     const { data: sessionData, error: sessionError } =
         await supabaseClient.auth.getSession();
 
@@ -122,9 +145,98 @@ async function verifyAdmin() {
 
     return true;
 }
-    async function loadQuestions() {
+
+// DISPLAY QUESTIONS
+function displayQuestions() {
+
+    const questionList = document.getElementById("questionList");
+    const subject = document.getElementById("subjectFilter").value;
+    const status = document.getElementById("statusFilter").value;
+
+    questionList.innerHTML = "";
+
+    const filteredQuestions = allQuestions.filter(q => {
+
+        const subjectMatch =
+            subject === "all" || q.subject === subject;
+
+        const statusMatch =
+            status === "all" || q.verification_status === status;
+
+        return subjectMatch && statusMatch;
+    });
+
+    document.getElementById("message").innerText =
+        `${filteredQuestions.length} questions displayed.`;
+
+    if (filteredQuestions.length === 0) {
+        questionList.innerText = "No matching questions found.";
+        document.getElementById("selectAll").checked = false;
+        return;
+    }
+
+    filteredQuestions.forEach((q, index) => {
+
+        const card = document.createElement("div");
+        card.className = "border rounded-xl p-4 mb-4";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "mr-3";
+        checkbox.checked = selectedQuestionIds.has(q.id);
+
+        checkbox.addEventListener("change", () => {
+
+            if (checkbox.checked) {
+                selectedQuestionIds.add(q.id);
+            } else {
+                selectedQuestionIds.delete(q.id);
+            }
+
+            updateSelectAllState();
+        });
+
+        const heading = document.createElement("h3");
+        heading.className = "font-semibold";
+        heading.textContent = `${index + 1}. ${q.question_text}`;
+
+        const details = document.createElement("p");
+        details.className = "text-sm text-gray-500 mt-2";
+        details.textContent =
+            `${q.subject} | ${q.chapter || "No chapter"} | Status: ${q.verification_status}`;
+
+        card.appendChild(checkbox);
+        card.appendChild(heading);
+        card.appendChild(details);
+
+        questionList.appendChild(card);
+    });
+
+    updateSelectAllState();
+}
+
+// UPDATE SELECT ALL CHECKBOX
+function updateSelectAllState() {
+
+    const visibleCheckboxes = document.querySelectorAll(
+        "#questionList input[type='checkbox']"
+    );
+
+    const selectAll = document.getElementById("selectAll");
+
+    selectAll.checked =
+        visibleCheckboxes.length > 0 &&
+        Array.from(visibleCheckboxes).every(cb => cb.checked);
+}
+
+// LOAD QUESTIONS FROM SUPABASE
+async function loadQuestions() {
+
     const allowed = await verifyAdmin();
     if (!allowed) return;
+
+    document.getElementById("message").innerText =
+        "Loading questions...";
 
     const { data: questions, error } = await supabaseClient
         .from("questions")
@@ -137,44 +249,89 @@ async function verifyAdmin() {
         return;
     }
 
-    const questionList = document.getElementById("questionList");
-    questionList.innerHTML = "";
+    allQuestions = questions || [];
 
-    if (!questions || questions.length === 0) {
-        document.getElementById("message").innerText =
-            "No questions found.";
+    selectedQuestionIds.clear();
+    document.getElementById("selectAll").checked = false;
+
+    displayQuestions();
+}
+
+// APPROVE OR REJECT SELECTED QUESTIONS
+async function updateSelectedQuestions(status) {
+
+    if (selectedQuestionIds.size === 0) {
+        alert("Please select at least one question.");
         return;
     }
 
-    document.getElementById("message").innerText =
-        `${questions.length} questions loaded.`;
+    const confirmed = confirm(
+        `Are you sure you want to mark ${selectedQuestionIds.size} question(s) as ${status}?`
+    );
 
-    questions.forEach((q, index) => {
-        const card = document.createElement("div");
-        card.className = "border rounded-xl p-4 mb-4";
+    if (!confirmed) return;
 
-        const heading = document.createElement("h3");
-        heading.className = "font-semibold";
-        heading.textContent = `${index + 1}. ${q.question_text}`;
+    const ids = Array.from(selectedQuestionIds);
 
-        const details = document.createElement("p");
-        details.className = "text-sm text-gray-500 mt-2";
-        details.textContent =
-            `${q.subject} | ${q.chapter || "No chapter"} | Status: ${q.verification_status}`;
+    const { error } = await supabaseClient
+        .from("questions")
+        .update({ verification_status: status })
+        .in("id", ids);
 
-        card.appendChild(heading);
-        card.appendChild(details);
-        questionList.appendChild(card);
-    });
+    if (error) {
+        alert("Update failed: " + error.message);
+        return;
+    }
+
+    alert("Selected questions updated successfully!");
+
+    await loadQuestions();
 }
 
+// APPROVE BUTTON
+document.getElementById("approveButton").addEventListener("click", () => {
+    updateSelectedQuestions("verified");
+});
+
+// REJECT BUTTON
+document.getElementById("rejectButton").addEventListener("click", () => {
+    updateSelectedQuestions("rejected");
+});
+
+// SELECT ALL
+document.getElementById("selectAll").addEventListener("change", (event) => {
+
+    const checkboxes = document.querySelectorAll(
+        "#questionList input[type='checkbox']"
+    );
+
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = event.target.checked;
+        checkbox.dispatchEvent(new Event("change"));
+    });
+});
+
+// REFRESH
 document.getElementById("refreshButton").addEventListener(
     "click",
     loadQuestions
 );
 
+// FILTERS
+document.getElementById("subjectFilter").addEventListener(
+    "change",
+    displayQuestions
+);
+
+document.getElementById("statusFilter").addEventListener(
+    "change",
+    displayQuestions
+);
+
+// INITIAL LOAD
 loadQuestions();
+
 </script>
+
 </body>
 </html>
-
