@@ -1,0 +1,524 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Test - Suyash CET</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body class="bg-slate-100 min-h-screen p-6">
+
+<div class="max-w-6xl mx-auto">
+
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-800">Create Test</h1>
+            <p class="text-slate-500 mt-1">Create and publish CET practice tests.</p>
+        </div>
+
+        <a href="dashboard.html"
+           class="bg-white px-4 py-2 rounded-lg shadow text-blue-600">
+            Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Test Details -->
+    <div class="bg-white rounded-xl shadow p-6 mb-6">
+
+        <h2 class="text-xl font-bold mb-5">Test Details</h2>
+
+        <div class="mb-4">
+            <label class="block font-semibold mb-2">Test Title</label>
+            <input id="testTitle" type="text"
+                placeholder="Example: MHT CET Mock Test 01"
+                class="w-full border rounded-lg p-3">
+        </div>
+
+        <div class="mb-4">
+            <label class="block font-semibold mb-2">Description</label>
+            <textarea id="testDescription"
+                placeholder="Enter test description"
+                class="w-full border rounded-lg p-3"></textarea>
+        </div>
+
+        <div class="mb-4">
+            <label class="block font-semibold mb-2">
+                Duration (minutes)
+            </label>
+            <input id="testDuration" type="number"
+                min="1" value="180"
+                class="w-full border rounded-lg p-3">
+        </div>
+
+        <div class="mb-4">
+            <label class="block font-semibold mb-2">
+                Marks per question (default)
+            </label>
+            <input id="defaultMarks" type="number"
+                min="0.01" step="0.01" value="1"
+                class="w-full border rounded-lg p-3">
+            <p class="text-sm text-gray-500 mt-1">
+                You can customize marks for individual questions below.
+            </p>
+        </div>
+
+    </div>
+
+    <!-- Question Selection -->
+    <div class="bg-white rounded-xl shadow p-6 mb-6">
+
+        <div class="flex justify-between items-center mb-5">
+            <h2 class="text-xl font-bold">Select Verified Questions</h2>
+
+            <button id="refreshButton"
+                class="bg-blue-600 text-white px-4 py-2 rounded-lg">
+                Refresh
+            </button>
+        </div>
+
+        <p id="questionMessage" class="text-sm text-gray-500 mb-4">
+            Loading verified questions...
+        </p>
+
+        <div class="flex items-center gap-2 mb-4">
+            <input type="checkbox" id="selectAll">
+            <label for="selectAll" class="font-semibold">
+                Select All Questions
+            </label>
+        </div>
+
+        <div id="questionList"></div>
+
+    </div>
+
+    <!-- Total Marks -->
+    <div class="bg-white rounded-xl shadow p-6 mb-6">
+
+        <h2 class="text-xl font-bold mb-3">Test Summary</h2>
+
+        <p>Selected Questions:
+            <strong id="selectedCount">0</strong>
+        </p>
+
+        <p class="mt-2">Total Marks:
+            <strong id="totalMarks">0</strong>
+        </p>
+
+    </div>
+
+    <!-- Actions -->
+    <div class="bg-white rounded-xl shadow p-6">
+
+        <p id="statusMessage" class="text-sm mb-4"></p>
+
+        <div class="flex gap-3 flex-wrap">
+
+            <button id="saveDraftButton"
+                class="bg-slate-700 text-white px-5 py-3 rounded-lg">
+                Save as Draft
+            </button>
+
+            <button id="publishButton"
+                class="bg-green-600 text-white px-5 py-3 rounded-lg">
+                Publish Test
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+// SUPABASE CONNECTION
+const SUPABASE_URL = "https://eiuqnvwluxekpthqxjuw.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FTMJGmE-qqLEWNAZji8pNA_7ZgJcw63";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+);
+
+// VARIABLES
+let verifiedQuestions = [];
+const selectedQuestions = new Map();
+
+// ADMIN VERIFICATION
+async function verifyAdmin() {
+
+    const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        window.location.replace("admin.html");
+        return false;
+    }
+
+    const { data: isAdmin, error } =
+        await supabaseClient.rpc("is_admin");
+
+    if (error || !isAdmin) {
+        await supabaseClient.auth.signOut();
+        window.location.replace("admin.html");
+        return false;
+    }
+
+    return true;
+}
+
+// UPDATE SUMMARY
+function updateSummary() {
+
+    let total = 0;
+
+    selectedQuestions.forEach(item => {
+        total += item.marks;
+    });
+
+    document.getElementById("selectedCount").innerText =
+        selectedQuestions.size;
+
+    document.getElementById("totalMarks").innerText =
+        total.toFixed(2);
+}
+
+// DISPLAY QUESTIONS
+function displayQuestions() {
+
+    const list = document.getElementById("questionList");
+    list.innerHTML = "";
+
+    if (verifiedQuestions.length === 0) {
+        list.innerText = "No verified questions available.";
+        return;
+    }
+
+    verifiedQuestions.forEach((q, index) => {
+
+        const card = document.createElement("div");
+        card.className = "border rounded-xl p-4 mb-4";
+
+        const row = document.createElement("div");
+        row.className = "flex flex-wrap items-center gap-3";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = selectedQuestions.has(q.id);
+
+        const heading = document.createElement("p");
+        heading.className = "font-semibold flex-1";
+        heading.textContent =
+            `${index + 1}. ${q.question_text}`;
+
+        const marksInput = document.createElement("input");
+        marksInput.type = "number";
+        marksInput.min = "0.01";
+        marksInput.step = "0.01";
+        marksInput.value = selectedQuestions.has(q.id)
+            ? selectedQuestions.get(q.id).marks
+            : document.getElementById("defaultMarks").value;
+
+        marksInput.className = "border rounded-lg p-2 w-24";
+        marksInput.title = "Marks for this question";
+
+        checkbox.addEventListener("change", () => {
+
+            if (checkbox.checked) {
+
+                const marks = Number(marksInput.value);
+
+                if (!Number.isFinite(marks) || marks <= 0) {
+                    checkbox.checked = false;
+                    alert("Enter valid marks first.");
+                    return;
+                }
+
+                selectedQuestions.set(q.id, {
+                    id: q.id,
+                    marks: marks
+                });
+
+            } else {
+                selectedQuestions.delete(q.id);
+            }
+
+            updateSummary();
+            updateSelectAll();
+        });
+
+        marksInput.addEventListener("input", () => {
+
+            if (selectedQuestions.has(q.id)) {
+
+                const marks = Number(marksInput.value);
+
+                if (Number.isFinite(marks) && marks > 0) {
+                    selectedQuestions.get(q.id).marks = marks;
+                    updateSummary();
+                }
+            }
+        });
+
+        const details = document.createElement("p");
+        details.className = "text-sm text-gray-500 mt-2";
+        details.textContent =
+            `${q.subject} | ${q.chapter || "No chapter"}`;
+
+        row.appendChild(checkbox);
+        row.appendChild(heading);
+        row.appendChild(marksInput);
+
+        card.appendChild(row);
+        card.appendChild(details);
+
+        list.appendChild(card);
+    });
+
+    updateSummary();
+    updateSelectAll();
+}
+
+// SELECT ALL STATE
+function updateSelectAll() {
+
+    const selectAll = document.getElementById("selectAll");
+
+    selectAll.checked =
+        verifiedQuestions.length > 0 &&
+        verifiedQuestions.every(q => selectedQuestions.has(q.id));
+}
+
+// LOAD VERIFIED QUESTIONS
+async function loadQuestions() {
+
+    const allowed = await verifyAdmin();
+    if (!allowed) return;
+
+    document.getElementById("questionMessage").innerText =
+        "Loading verified questions...";
+
+    const { data, error } = await supabaseClient
+        .from("questions")
+        .select("id, subject, chapter, question_text")
+        .eq("verification_status", "verified")
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        document.getElementById("questionMessage").innerText =
+            "Error: " + error.message;
+        return;
+    }
+
+    verifiedQuestions = data || [];
+    selectedQuestions.clear();
+
+    document.getElementById("questionMessage").innerText =
+        `${verifiedQuestions.length} verified questions available.`;
+
+    displayQuestions();
+}
+
+// SAVE OR PUBLISH TEST
+async function createTest(status) {
+
+    const allowed = await verifyAdmin();
+    if (!allowed) return;
+
+    const title =
+        document.getElementById("testTitle").value.trim();
+
+    const description =
+        document.getElementById("testDescription").value.trim();
+
+    const duration =
+        Number(document.getElementById("testDuration").value);
+
+    if (!title) {
+        alert("Please enter a test title.");
+        return;
+    }
+
+    if (!Number.isInteger(duration) || duration <= 0) {
+        alert("Enter a valid duration in minutes.");
+        return;
+    }
+
+    if (selectedQuestions.size === 0) {
+        alert("Please select at least one question.");
+        return;
+    }
+
+    const questionEntries = Array.from(selectedQuestions.values());
+
+    if (questionEntries.some(q =>
+        !Number.isFinite(q.marks) || q.marks <= 0
+    )) {
+        alert("Every selected question must have valid positive marks.");
+        return;
+    }
+
+    const total = questionEntries.reduce(
+        (sum, q) => sum + q.marks, 0
+    );
+
+    const confirmed = confirm(
+        `Create "${title}" with ${questionEntries.length} questions and ${total.toFixed(2)} marks as ${status}?`
+    );
+
+    if (!confirmed) return;
+
+    const statusMessage =
+        document.getElementById("statusMessage");
+
+    statusMessage.innerText = "Creating test...";
+
+    const { data: sessionData } =
+        await supabaseClient.auth.getSession();
+
+    const userId = sessionData.session.user.id;
+
+    // CREATE TEST
+    const { data: test, error: testError } =
+        await supabaseClient
+            .from("tests")
+            .insert({
+                title: title,
+                description: description || null,
+                duration_seconds: duration * 60,
+                total_marks: total,
+                status: status,
+                created_by: userId
+            })
+            .select("id")
+            .single();
+
+    if (testError) {
+        statusMessage.innerText =
+            "Test creation failed: " + testError.message;
+        return;
+    }
+
+    // LINK QUESTIONS TO TEST
+    const testQuestions = questionEntries.map((q, index) => ({
+        test_id: test.id,
+        question_id: q.id,
+        question_order: index + 1,
+        marks: q.marks
+    }));
+
+    const { error: linkError } = await supabaseClient
+        .from("test_questions")
+        .insert(testQuestions);
+
+    if (linkError) {
+
+        // Clean up incomplete test if linking fails
+        const { error: cleanupError } = await supabaseClient
+            .from("tests")
+            .delete()
+            .eq("id", test.id);
+
+        statusMessage.innerText =
+            "Question linking failed: " + linkError.message +
+            (cleanupError
+                ? " Cleanup also failed: " + cleanupError.message
+                : " Incomplete test cleanup attempted.");
+
+        return;
+    }
+
+    statusMessage.innerText =
+        `Test "${title}" created successfully as ${status}.`;
+
+    alert("Test created successfully!");
+
+    // RESET FORM
+    document.getElementById("testTitle").value = "";
+    document.getElementById("testDescription").value = "";
+    document.getElementById("testDuration").value = 180;
+
+    selectedQuestions.clear();
+    displayQuestions();
+}
+
+// SELECT ALL
+document.getElementById("selectAll").addEventListener(
+    "change",
+    (event) => {
+
+        if (event.target.checked) {
+
+            verifiedQuestions.forEach(q => {
+
+                const existing = selectedQuestions.get(q.id);
+
+                selectedQuestions.set(q.id, {
+                    id: q.id,
+                    marks: existing
+                        ? existing.marks
+                        : Number(document.getElementById("defaultMarks").value)
+                });
+
+            });
+
+        } else {
+            selectedQuestions.clear();
+        }
+
+        displayQuestions();
+    }
+);
+
+// BUTTONS
+document.getElementById("refreshButton").addEventListener(
+    "click",
+    loadQuestions
+);
+
+document.getElementById("saveDraftButton").addEventListener(
+    "click",
+    () => createTest("draft")
+);
+
+document.getElementById("publishButton").addEventListener(
+    "click",
+    () => createTest("published")
+);
+
+// DEFAULT MARKS
+document.getElementById("defaultMarks").addEventListener(
+    "change",
+    () => {
+
+        const marks = Number(
+            document.getElementById("defaultMarks").value
+        );
+
+        if (!Number.isFinite(marks) || marks <= 0) {
+            alert("Default marks must be greater than zero.");
+            return;
+        }
+
+        verifiedQuestions.forEach(q => {
+
+            if (!selectedQuestions.has(q.id)) return;
+
+            selectedQuestions.get(q.id).marks = marks;
+        });
+
+        displayQuestions();
+    }
+);
+
+// INITIAL LOAD
+loadQuestions();
+
+</script>
+
+</body>
+</html>
