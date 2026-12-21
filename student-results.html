@@ -1,0 +1,413 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Results - Suyash</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body class="bg-slate-100 min-h-screen">
+
+<header class="bg-slate-800 text-white p-5 flex justify-between items-center">
+    <div>
+        <h1 class="text-xl font-bold">Student Results</h1>
+        <p class="text-xs text-slate-300">Suyash MHT-CET Management</p>
+    </div>
+
+    <a href="dashboard.html"
+       class="bg-white text-blue-600 px-4 py-2 rounded">
+        Back to Dashboard
+    </a>
+</header>
+
+<main class="max-w-6xl mx-auto p-6">
+
+    <h2 class="text-2xl font-bold text-slate-800 mb-2">
+        Test Results
+    </h2>
+
+    <p id="admin-email" class="text-sm text-slate-500 mb-6"></p>
+
+    <section class="bg-white p-5 rounded-xl shadow-sm mb-6">
+
+        <label class="font-semibold block mb-2">
+            Filter by Test
+        </label>
+
+        <select id="test-filter"
+                class="w-full border rounded-lg p-3">
+            <option value="">All Tests</option>
+        </select>
+
+        <button id="refresh"
+                class="mt-4 bg-blue-600 text-white px-5 py-2 rounded-lg">
+            Refresh Results
+        </button>
+
+    </section>
+
+    <section class="grid md:grid-cols-3 gap-4 mb-6">
+
+        <div class="bg-white p-5 rounded-xl shadow-sm">
+            <p class="text-slate-500 text-sm">Total Attempts</p>
+            <h3 id="total-attempts" class="text-2xl font-bold">0</h3>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow-sm">
+            <p class="text-slate-500 text-sm">Submitted Attempts</p>
+            <h3 id="submitted-attempts" class="text-2xl font-bold">0</h3>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow-sm">
+            <p class="text-slate-500 text-sm">Evaluated Attempts</p>
+            <h3 id="evaluated-attempts" class="text-2xl font-bold">0</h3>
+        </div>
+
+    </section>
+
+    <section class="bg-white p-5 rounded-xl shadow-sm">
+
+        <h3 class="text-xl font-bold mb-4">Student Attempts</h3>
+
+        <p id="message" class="text-sm text-slate-500 mb-4">
+            Loading results...
+        </p>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-slate-100">
+                    <tr>
+                        <th class="p-3">Student</th>
+                        <th class="p-3">Test</th>
+                        <th class="p-3">Score</th>
+                        <th class="p-3">Status</th>
+                        <th class="p-3">Submitted At</th>
+                        <th class="p-3">Details</th>
+                    </tr>
+                </thead>
+
+                <tbody id="results-body"></tbody>
+            </table>
+        </div>
+
+    </section>
+
+    <section id="details-section"
+             class="hidden bg-white p-5 rounded-xl shadow-sm mt-6">
+
+        <h3 class="text-xl font-bold mb-4">
+            Individual Attempt Details
+        </h3>
+
+        <p id="details-heading" class="text-slate-500 mb-4"></p>
+
+        <div id="response-details" class="space-y-3"></div>
+
+    </section>
+
+</main>
+
+<script>
+const SUPABASE_URL = "https://eiuqnvwluxekpthqxjuw.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FTMJGmE-qqLEWNAZji8pNA_7ZgJcw63";
+
+const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+);
+
+let allAttempts = [];
+let testNames = {};
+
+async function checkAdmin() {
+
+    const { data: sessionData, error: sessionError } =
+        await supabaseClient.auth.getSession();
+
+    if (sessionError || !sessionData.session) {
+        window.location.replace("admin.html");
+        return false;
+    }
+
+    const { data: isAdmin, error } =
+        await supabaseClient.rpc("is_admin");
+
+    if (error || !isAdmin) {
+        await supabaseClient.auth.signOut();
+        window.location.replace("admin.html");
+        return false;
+    }
+
+    document.getElementById("admin-email").innerText =
+        sessionData.session.user.email;
+
+    return true;
+}
+
+async function loadTests() {
+
+    const { data, error } = await supabaseClient
+        .from("tests")
+        .select("id, title")
+        .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const filter = document.getElementById("test-filter");
+
+    filter.innerHTML = '<option value="">All Tests</option>';
+
+    testNames = {};
+
+    (data || []).forEach(test => {
+
+        testNames[test.id] = test.title;
+
+        const option = document.createElement("option");
+        option.value = test.id;
+        option.textContent = test.title;
+
+        filter.appendChild(option);
+    });
+}
+
+async function loadAttempts() {
+
+    const message = document.getElementById("message");
+
+    message.innerText = "Loading student attempts...";
+
+    const { data, error } = await supabaseClient
+        .from("attempts")
+        .select(`
+            id,
+            test_id,
+            student_name,
+            student_email,
+            started_at,
+            submitted_at,
+            status,
+            score
+        `)
+        .order("started_at", { ascending: false });
+
+    if (error) throw error;
+
+    allAttempts = data || [];
+
+    renderAttempts();
+}
+
+function renderAttempts() {
+
+    const filterValue =
+        document.getElementById("test-filter").value;
+
+    const attempts = allAttempts.filter(attempt =>
+        !filterValue || attempt.test_id === filterValue
+    );
+
+    document.getElementById("total-attempts").innerText =
+        attempts.length;
+
+    document.getElementById("submitted-attempts").innerText =
+        attempts.filter(a => a.status === "submitted").length;
+
+    document.getElementById("evaluated-attempts").innerText =
+        attempts.filter(a => a.status === "evaluated").length;
+
+    const tbody = document.getElementById("results-body");
+
+    tbody.innerHTML = "";
+
+    document.getElementById("message").innerText =
+        attempts.length
+            ? `${attempts.length} attempt(s) found.`
+            : "No student attempts found.";
+
+    attempts.forEach(attempt => {
+
+        const row = document.createElement("tr");
+        row.className = "border-b hover:bg-slate-50";
+
+        const studentCell = document.createElement("td");
+        studentCell.className = "p-3";
+        studentCell.textContent = attempt.student_name || "Unnamed";
+
+        const testCell = document.createElement("td");
+        testCell.className = "p-3";
+        testCell.textContent = testNames[attempt.test_id] || "Unknown Test";
+
+        const scoreCell = document.createElement("td");
+        scoreCell.className = "p-3 font-semibold";
+        scoreCell.textContent =
+            attempt.score == null ? "Not evaluated" : attempt.score;
+
+        const statusCell = document.createElement("td");
+        statusCell.className = "p-3";
+        statusCell.textContent = attempt.status;
+
+        const dateCell = document.createElement("td");
+        dateCell.className = "p-3";
+        dateCell.textContent = attempt.submitted_at
+            ? new Date(attempt.submitted_at).toLocaleString()
+            : "Not submitted";
+
+        const actionCell = document.createElement("td");
+        actionCell.className = "p-3";
+
+        const button = document.createElement("button");
+        button.textContent = "View";
+        button.className =
+            "bg-blue-600 text-white px-3 py-1 rounded";
+
+        button.addEventListener("click", () =>
+            viewAttempt(attempt)
+        );
+
+        actionCell.appendChild(button);
+
+        row.append(
+            studentCell,
+            testCell,
+            scoreCell,
+            statusCell,
+            dateCell,
+            actionCell
+        );
+
+        tbody.appendChild(row);
+    });
+}
+
+async function viewAttempt(attempt) {
+
+    const section = document.getElementById("details-section");
+    const container = document.getElementById("response-details");
+
+    section.classList.remove("hidden");
+
+    document.getElementById("details-heading").textContent =
+        `${attempt.student_name || "Unnamed"} — ${testNames[attempt.test_id] || "Unknown Test"}`;
+
+    container.innerHTML = "<p>Loading responses...</p>";
+
+    section.scrollIntoView({ behavior: "smooth" });
+
+    const { data, error } = await supabaseClient
+        .from("responses")
+        .select(`
+            selected_option,
+            is_correct,
+            marks_awarded,
+            test_questions (
+                question_order,
+                marks,
+                questions (
+                    question_text,
+                    options,
+                    correct_option
+                )
+            )
+        `)
+        .eq("attempt_id", attempt.id);
+
+    if (error) {
+        container.textContent = "Could not load responses: " + error.message;
+        return;
+    }
+
+    container.innerHTML = "";
+
+    if (!data || data.length === 0) {
+        container.textContent = "No responses recorded for this attempt.";
+        return;
+    }
+
+    data.sort((a, b) =>
+        (a.test_questions?.question_order || 0) -
+        (b.test_questions?.question_order || 0)
+    );
+
+    data.forEach(response => {
+
+        const tq = response.test_questions;
+        const question = tq?.questions;
+
+        const card = document.createElement("div");
+        card.className = "border rounded-lg p-4";
+
+        const heading = document.createElement("h4");
+        heading.className = "font-semibold mb-2";
+        heading.textContent =
+            `${tq?.question_order ?? "-"} . ${question?.question_text || "Question unavailable"}`;
+
+        const selected = document.createElement("p");
+        selected.className = "text-sm text-slate-600";
+        selected.textContent =
+            "Selected option: " +
+            (response.selected_option == null
+                ? "Not answered"
+                : response.selected_option + 1);
+
+        const correct = document.createElement("p");
+        correct.className = "text-sm text-slate-600";
+        correct.textContent =
+            "Correct option: " +
+            (question?.correct_option == null
+                ? "Unavailable"
+                : question.correct_option + 1);
+
+        const result = document.createElement("p");
+        result.className = "text-sm font-semibold mt-2";
+        result.textContent =
+            `Correct: ${response.is_correct == null ? "Not evaluated" : response.is_correct ? "Yes" : "No"} | Marks awarded: ${response.marks_awarded ?? 0}`;
+
+        card.append(heading, selected, correct, result);
+
+        container.appendChild(card);
+    });
+}
+
+document.getElementById("test-filter").addEventListener(
+    "change", renderAttempts
+);
+
+document.getElementById("refresh").addEventListener(
+    "click", async () => {
+        try {
+            await loadTests();
+            await loadAttempts();
+        } catch (error) {
+            document.getElementById("message").innerText =
+                "Error: " + error.message;
+        }
+    }
+);
+
+async function initialize() {
+
+    try {
+        const allowed = await checkAdmin();
+
+        if (!allowed) return;
+
+        await loadTests();
+        await loadAttempts();
+
+    } catch (error) {
+
+        document.getElementById("message").innerText =
+            "Error loading results: " + error.message;
+    }
+}
+
+initialize();
+</script>
+
+</body>
+</html>
